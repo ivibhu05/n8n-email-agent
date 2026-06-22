@@ -1,0 +1,246 @@
+{
+  "name": "Content Writer Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "content-writer",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-content",
+      "name": "Content Writer Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "dataType": "string",
+        "value1": "={{ $json.body.mode }}",
+        "rules": {
+          "rules": [
+            {
+              "value2": "suggestions",
+              "output": 0
+            },
+            {
+              "value2": "write",
+              "output": 1
+            }
+          ]
+        },
+        "fallbackOutput": 1
+      },
+      "id": "switch-mode",
+      "name": "Route by Mode",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 1,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o-mini",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are a content strategy expert. Respond with valid JSON only — no markdown code blocks, no explanations, no extra text. Just the raw JSON object."
+            },
+            {
+              "role": "user",
+              "content": "=Generate 5 distinct content ideas for a {{ $json.body.website_type || 'website' }} about \"{{ $json.body.topic }}\". Target audience: {{ $json.body.target_audience || 'general audience' }}.\n\nReturn ONLY this exact JSON structure:\n{\n  \"suggestions\": [\n    {\n      \"title\": \"Compelling article title\",\n      \"description\": \"1-2 sentence description of what this piece covers and why it is valuable\",\n      \"keywords\": [\"keyword1\", \"keyword2\", \"keyword3\"],\n      \"estimated_words\": 1200,\n      \"content_angle\": \"The unique angle or hook\"\n    }\n  ]\n}"
+            }
+          ]
+        },
+        "options": {
+          "maxTokens": 1200,
+          "temperature": 0.85
+        }
+      },
+      "id": "ai-suggestions",
+      "name": "AI Generate Suggestions",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1,
+      "position": [720, 140],
+      "credentials": {
+        "openAiApi": {
+          "id": "openai-creds",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const aiOutput = $input.first().json.message.content;\nlet parsed;\ntry {\n  parsed = JSON.parse(aiOutput);\n} catch(e) {\n  const match = aiOutput.match(/\\{[\\s\\S]*\\}/);\n  try { parsed = match ? JSON.parse(match[0]) : { suggestions: [] }; } catch(e2) { parsed = { suggestions: [] }; }\n}\nreturn [{ json: { success: true, mode: 'suggestions', ...parsed } }];"
+      },
+      "id": "format-suggestions",
+      "name": "Format Suggestions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 140]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              { "name": "Content-Type", "value": "application/json" },
+              { "name": "Access-Control-Allow-Origin", "value": "*" }
+            ]
+          }
+        }
+      },
+      "id": "respond-suggestions",
+      "name": "Respond with Suggestions",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1200, 140]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o-mini",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are an expert content researcher. Analyze topics deeply and provide structured research briefs. Respond with valid JSON only — no markdown code blocks, no extra text."
+            },
+            {
+              "role": "user",
+              "content": "=Research this content topic for a {{ $json.body.website_type || 'blog' }}:\n\nTitle: {{ $json.body.title }}\nTarget Audience: {{ $json.body.target_audience || 'general audience' }}\nKeywords: {{ $json.body.keywords || 'not specified' }}\nTone: {{ $json.body.tone || 'professional' }}\nTarget Word Count: {{ $json.body.word_count || 1000 }}\n\nReturn ONLY this exact JSON:\n{\n  \"key_points\": [\"5-7 essential points to cover in depth\"],\n  \"data_points\": [\"Relevant statistics, facts, or data points to reference\"],\n  \"suggested_structure\": [\"Introduction\", \"H2: Section 1\", \"H2: Section 2\", \"...etc\", \"Conclusion\"],\n  \"target_keywords\": [\"primary keyword\", \"secondary keyword 1\", \"secondary keyword 2\"],\n  \"content_angle\": \"The unique perspective or angle this content should take to stand out\",\n  \"competitor_gaps\": [\"What similar content typically misses that we should cover\"]\n}"
+            }
+          ]
+        },
+        "options": {
+          "maxTokens": 1000,
+          "temperature": 0.5
+        }
+      },
+      "id": "ai-research",
+      "name": "AI Research",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1,
+      "position": [720, 420],
+      "credentials": {
+        "openAiApi": {
+          "id": "openai-creds",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const webhookData = $('Content Writer Webhook').first().json.body;\nconst researchOutput = $input.first().json.message.content;\nlet research;\ntry {\n  research = JSON.parse(researchOutput);\n} catch(e) {\n  const match = researchOutput.match(/\\{[\\s\\S]*\\}/);\n  try { research = match ? JSON.parse(match[0]) : {}; } catch(e2) { research = {}; }\n}\nreturn [{ json: { ...webhookData, research } }];"
+      },
+      "id": "prepare-write",
+      "name": "Prepare Write Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 420]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are an expert content writer who crafts engaging, well-structured, SEO-optimized content. Write in a natural, authoritative voice. Respond with valid JSON only — no markdown code blocks, no extra text."
+            },
+            {
+              "role": "user",
+              "content": "=Write a {{ $json.word_count || 1000 }}-word {{ $json.website_type || 'blog post' }} with this specification:\n\nTitle: {{ $json.title }}\nTone: {{ $json.tone || 'professional' }}\nTarget Audience: {{ $json.target_audience || 'general audience' }}\nKeywords to include: {{ $json.keywords || '' }}\n\nResearch Brief:\n- Content Angle: {{ $json.research.content_angle || '' }}\n- Key Points: {{ JSON.stringify($json.research.key_points || []) }}\n- Suggested Structure: {{ JSON.stringify($json.research.suggested_structure || []) }}\n- Data Points: {{ JSON.stringify($json.research.data_points || []) }}\n- Fill Gaps: {{ JSON.stringify($json.research.competitor_gaps || []) }}\n\nInstructions:\n- Write the COMPLETE article, do not truncate\n- Use proper Markdown formatting (##, ###, **bold**, bullet lists, etc.)\n- Match the tone to the target audience\n- Naturally weave in the target keywords\n- Make it genuinely useful and actionable\n\nReturn ONLY this exact JSON:\n{\n  \"title\": \"Final polished title\",\n  \"content\": \"## Introduction\\n\\nFull markdown content here... write the entire article.\",\n  \"word_count\": 1000,\n  \"meta_description\": \"150-160 character SEO meta description\",\n  \"seo_tips\": [\"3-5 specific actionable SEO recommendations for this piece\"],\n  \"outline\": \"Brief structured outline of what was written\"\n}"
+            }
+          ]
+        },
+        "options": {
+          "maxTokens": 4000,
+          "temperature": 0.7
+        }
+      },
+      "id": "ai-writer",
+      "name": "AI Writer",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1,
+      "position": [1200, 420],
+      "credentials": {
+        "openAiApi": {
+          "id": "openai-creds",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const aiOutput = $input.first().json.message.content;\nlet parsed;\ntry {\n  parsed = JSON.parse(aiOutput);\n} catch(e) {\n  const match = aiOutput.match(/\\{[\\s\\S]*\\}/);\n  try { parsed = match ? JSON.parse(match[0]) : { title: 'Generated Content', content: aiOutput }; } catch(e2) { parsed = { title: 'Generated Content', content: aiOutput }; }\n}\nreturn [{ json: { success: true, mode: 'write', ...parsed } }];"
+      },
+      "id": "format-write",
+      "name": "Format Write Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1440, 420]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              { "name": "Content-Type", "value": "application/json" },
+              { "name": "Access-Control-Allow-Origin", "value": "*" }
+            ]
+          }
+        }
+      },
+      "id": "respond-write",
+      "name": "Respond with Content",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1680, 420]
+    }
+  ],
+  "connections": {
+    "Content Writer Webhook": {
+      "main": [[{ "node": "Route by Mode", "type": "main", "index": 0 }]]
+    },
+    "Route by Mode": {
+      "main": [
+        [{ "node": "AI Generate Suggestions", "type": "main", "index": 0 }],
+        [{ "node": "AI Research", "type": "main", "index": 0 }]
+      ]
+    },
+    "AI Generate Suggestions": {
+      "main": [[{ "node": "Format Suggestions", "type": "main", "index": 0 }]]
+    },
+    "Format Suggestions": {
+      "main": [
+        [{ "node": "Respond with Suggestions", "type": "main", "index": 0 }]
+      ]
+    },
+    "AI Research": {
+      "main": [
+        [{ "node": "Prepare Write Context", "type": "main", "index": 0 }]
+      ]
+    },
+    "Prepare Write Context": {
+      "main": [[{ "node": "AI Writer", "type": "main", "index": 0 }]]
+    },
+    "AI Writer": {
+      "main": [
+        [{ "node": "Format Write Response", "type": "main", "index": 0 }]
+      ]
+    },
+    "Format Write Response": {
+      "main": [[{ "node": "Respond with Content", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": ["content", "ai", "writing", "agent"]
+}

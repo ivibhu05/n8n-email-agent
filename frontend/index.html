@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Content Writer AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0c12;
+      --surface: #111320;
+      --surface-2: #181b2a;
+      --surface-3: #1e2235;
+      --border: #252840;
+      --border-light: #2d3250;
+      --primary: #7c3aed;
+      --primary-hover: #6d28d9;
+      --primary-light: #a78bfa;
+      --accent: #06b6d4;
+      --text: #f1f5f9;
+      --text-2: #94a3b8;
+      --text-3: #64748b;
+      --success: #10b981;
+      --error: #ef4444;
+      --warning: #f59e0b;
+      --radius: 10px;
+      --radius-lg: 16px;
+    }
+
+    html, body { height: 100%; }
+
+    body {
+      font-family: 'Inter', -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ─── Topbar ─────────────────────────────────────────── */
+    .topbar {
+      height: 56px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 20px;
+      gap: 12px;
+      flex-shrink: 0;
+      z-index: 10;
+    }
+    .topbar-logo {
+      width: 32px; height: 32px;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+    }
+    .topbar-title { font-size: 15px; font-weight: 600; color: var(--text); }
+    .topbar-badge {
+      font-size: 11px; font-weight: 500;
+      background: var(--surface-3); color: var(--primary-light);
+      border: 1px solid var(--border-light);
+      padding: 2px 8px; border-radius: 20px;
+    }
+    .topbar-status {
+      margin-left: auto;
+      display: flex; align-items: center; gap: 6px;
+      font-size: 12px; color: var(--text-3);
+    }
+    .status-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 6px var(--success);
+    }
+    .status-dot.loading { background: var(--warning); box-shadow: 0 0 6px var(--warning); animation: pulse 1s ease infinite; }
+    .status-dot.error { background: var(--error); box-shadow: 0 0 6px var(--error); }
+
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    /* ─── Layout ─────────────────────────────────────────── */
+    .layout {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ─── Sidebar ─────────────────────────────────────────── */
+    .sidebar {
+      width: 272px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+    .sidebar-header {
+      padding: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .btn-new {
+      width: 100%;
+      padding: 10px 14px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex; align-items: center; gap: 8px;
+      justify-content: center;
+      transition: background 0.15s;
+    }
+    .btn-new:hover { background: var(--primary-hover); }
+    .sidebar-section-label {
+      padding: 12px 16px 6px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: var(--text-3);
+      text-transform: uppercase;
+    }
+    .history-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 8px;
+    }
+    .history-list::-webkit-scrollbar { width: 4px; }
+    .history-list::-webkit-scrollbar-track { background: transparent; }
+    .history-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .history-item {
+      padding: 10px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.12s;
+      margin-bottom: 2px;
+    }
+    .history-item:hover { background: var(--surface-2); }
+    .history-item.active { background: var(--surface-3); }
+    .history-item-title {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 3px;
+    }
+    .history-item-meta {
+      font-size: 11px;
+      color: var(--text-3);
+      display: flex; gap: 8px;
+    }
+    .history-type-badge {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--surface-3);
+      color: var(--text-2);
+    }
+    .history-empty {
+      padding: 24px 16px;
+      text-align: center;
+      color: var(--text-3);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    /* ─── Main ─────────────────────────────────────────────── */
+    .main {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .main::-webkit-scrollbar { width: 6px; }
+    .main::-webkit-scrollbar-track { background: transparent; }
+    .main::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* ─── Form View ─────────────────────────────────────────── */
+    .form-view {
+      width: 100%;
+      max-width: 760px;
+      padding: 48px 32px;
+    }
+    .form-hero {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+    .form-hero h1 {
+      font-size: 28px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #f1f5f9, var(--primary-light));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 8px;
+    }
+    .form-hero p { font-size: 14px; color: var(--text-3); }
+
+    .form-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+    }
+
+    .form-group { margin-bottom: 18px; }
+    .form-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-2);
+      margin-bottom: 7px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .form-input, .form-select, .form-textarea {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14px;
+      padding: 10px 14px;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+      -webkit-appearance: none;
+    }
+    .form-input:focus, .form-select:focus, .form-textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(124,58,237,0.15);
+    }
+    .form-input::placeholder, .form-textarea::placeholder { color: var(--text-3); }
+    .form-input.large {
+      font-size: 16px;
+      padding: 14px 16px;
+      font-weight: 500;
+    }
+
+    .form-select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2364748b' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      padding-right: 32px;
+      cursor: pointer;
+    }
+    .form-select option { background: var(--surface-3); }
+
+    .form-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+    @media (max-width: 640px) { .form-row { grid-template-columns: 1fr; } }
+
+    .word-count-group { margin-bottom: 18px; }
+    .word-count-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px;
+    }
+    .word-count-value {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--primary-light);
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="range"] {
+      width: 100%;
+      -webkit-appearance: none;
+      height: 4px;
+      background: var(--surface-3);
+      border-radius: 2px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      background: var(--primary);
+      cursor: pointer;
+      box-shadow: 0 0 0 3px rgba(124,58,237,0.2);
+    }
+
+    .form-actions {
+      display: flex;
+      gap: 12px;
+      margin-top: 8px;
+    }
+    .btn {
+      flex: 1;
+      padding: 12px 20px;
+      border: none;
+      border-radius: var(--radius);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: all 0.15s;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text-2);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--surface-3);
+      color: var(--text);
+      border-color: var(--border-light);
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+
+    /* ─── Loading View ─────────────────────────────────────── */
+    .loading-view {
+      width: 100%;
+      max-width: 760px;
+      padding: 80px 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 32px;
+    }
+    .loading-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--text);
+      text-align: center;
+    }
+    .loading-steps {
+      width: 100%;
+      max-width: 400px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .loading-step {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .step-icon {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+    .step-icon.pending { background: var(--surface-3); color: var(--text-3); }
+    .step-icon.active {
+      background: rgba(124,58,237,0.15);
+      color: var(--primary-light);
+      animation: spin 1.5s linear infinite;
+    }
+    .step-icon.done { background: rgba(16,185,129,0.15); color: var(--success); }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+    .step-label { font-size: 13px; font-weight: 500; color: var(--text-2); }
+    .step-label.active { color: var(--text); }
+    .step-label.done { color: var(--text-3); text-decoration: line-through; }
+
+    /* ─── Suggestions View ─────────────────────────────────── */
+    .suggestions-view {
+      width: 100%;
+      max-width: 760px;
+      padding: 40px 32px;
+    }
+    .view-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 24px;
+    }
+    .view-title { font-size: 18px; font-weight: 700; }
+    .view-subtitle { font-size: 13px; color: var(--text-3); margin-top: 2px; }
+    .btn-back {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--text-2);
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-back:hover { border-color: var(--border-light); color: var(--text); }
+
+    .suggestion-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px 22px;
+      margin-bottom: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+      position: relative;
+    }
+    .suggestion-card:hover {
+      border-color: var(--primary);
+      background: var(--surface-2);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 24px rgba(124,58,237,0.12);
+    }
+    .suggestion-card-header {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 12px; margin-bottom: 8px;
+    }
+    .suggestion-title { font-size: 15px; font-weight: 600; color: var(--text); line-height: 1.4; }
+    .use-btn {
+      flex-shrink: 0;
+      background: var(--surface-3);
+      border: 1px solid var(--border-light);
+      color: var(--primary-light);
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .use-btn:hover { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .suggestion-desc { font-size: 13px; color: var(--text-2); line-height: 1.6; margin-bottom: 12px; }
+    .suggestion-meta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .keyword-tag {
+      font-size: 11px;
+      padding: 3px 8px;
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+      color: var(--text-3);
+      border-radius: 4px;
+    }
+    .words-badge {
+      font-size: 11px;
+      color: var(--accent);
+      margin-left: auto;
+    }
+    .angle-tag {
+      font-size: 11px;
+      color: var(--warning);
+      font-style: italic;
+    }
+
+    /* ─── Content View ─────────────────────────────────────── */
+    .content-view {
+      width: 100%;
+      max-width: 800px;
+      padding: 40px 32px;
+    }
+    .content-header {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 16px; margin-bottom: 24px;
+    }
+    .content-title-area h2 {
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.3;
+      margin-bottom: 6px;
+    }
+    .content-meta-row {
+      display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
+    }
+    .meta-chip {
+      font-size: 11px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-weight: 500;
+    }
+    .meta-chip.words { background: rgba(124,58,237,0.15); color: var(--primary-light); }
+    .meta-chip.type { background: rgba(6,182,212,0.15); color: var(--accent); }
+    .meta-chip.tone { background: rgba(245,158,11,0.15); color: var(--warning); }
+
+    .content-actions { display: flex; gap: 8px; flex-shrink: 0; }
+    .icon-btn {
+      padding: 8px 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-2);
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex; align-items: center; gap: 6px;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .icon-btn:hover { background: var(--surface-3); color: var(--text); border-color: var(--border-light); }
+    .icon-btn.copied { color: var(--success); border-color: var(--success); }
+
+    .meta-desc-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      margin-bottom: 20px;
+    }
+    .meta-desc-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-3); margin-bottom: 4px; }
+    .meta-desc-text { font-size: 13px; color: var(--text-2); line-height: 1.5; }
+
+    .content-body {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 32px 36px;
+      margin-bottom: 20px;
+      line-height: 1.8;
+      font-size: 15px;
+      color: var(--text);
+    }
+    .content-body h2 {
+      font-size: 20px; font-weight: 700;
+      margin: 28px 0 12px;
+      color: var(--text);
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .content-body h3 {
+      font-size: 16px; font-weight: 600;
+      margin: 20px 0 10px;
+      color: var(--text);
+    }
+    .content-body p { margin-bottom: 16px; color: var(--text-2); }
+    .content-body ul, .content-body ol {
+      padding-left: 24px;
+      margin-bottom: 16px;
+      color: var(--text-2);
+    }
+    .content-body li { margin-bottom: 6px; line-height: 1.7; }
+    .content-body strong { color: var(--text); font-weight: 600; }
+    .content-body em { color: var(--primary-light); font-style: italic; }
+    .content-body blockquote {
+      border-left: 3px solid var(--primary);
+      padding: 8px 16px;
+      margin: 16px 0;
+      background: var(--surface-2);
+      border-radius: 0 8px 8px 0;
+      color: var(--text-2);
+      font-style: italic;
+    }
+    .content-body code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      background: var(--surface-3);
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: var(--accent);
+    }
+    .content-body pre {
+      background: var(--surface-3);
+      padding: 16px;
+      border-radius: var(--radius);
+      overflow-x: auto;
+      margin-bottom: 16px;
+    }
+    .content-body pre code { background: none; padding: 0; }
+
+    .seo-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px 24px;
+    }
+    .seo-header {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 13px; font-weight: 600;
+      color: var(--text-2);
+      margin-bottom: 14px;
+    }
+    .seo-tip {
+      display: flex; align-items: flex-start; gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--text-2);
+      line-height: 1.5;
+    }
+    .seo-tip:last-child { border-bottom: none; }
+    .seo-tip-icon { color: var(--success); flex-shrink: 0; margin-top: 1px; }
+
+    /* ─── Error View ─────────────────────────────────────────── */
+    .error-view {
+      width: 100%;
+      max-width: 760px;
+      padding: 80px 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      text-align: center;
+    }
+    .error-icon { font-size: 40px; }
+    .error-title { font-size: 18px; font-weight: 600; color: var(--text); }
+    .error-msg { font-size: 13px; color: var(--text-3); max-width: 400px; line-height: 1.6; }
+
+    /* ─── Utilities ──────────────────────────────────────────── */
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+<!-- Topbar -->
+<div class="topbar">
+  <div class="topbar-logo">✦</div>
+  <span class="topbar-title">Content Writer AI</span>
+  <span class="topbar-badge">n8n powered</span>
+  <div class="topbar-status">
+    <div class="status-dot" id="statusDot"></div>
+    <span id="statusText">Ready</span>
+  </div>
+</div>
+
+<!-- Layout -->
+<div class="layout">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <button class="btn-new" onclick="showForm()">
+        <span>+</span> New Content
+      </button>
+    </div>
+    <div class="sidebar-section-label">History</div>
+    <div class="history-list" id="historyList">
+      <div class="history-empty" id="historyEmpty">
+        No content generated yet.<br/>Start by writing something new.
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main area -->
+  <main class="main" id="mainArea">
+
+    <!-- Form View -->
+    <div class="form-view" id="formView">
+      <div class="form-hero">
+        <h1>What do you want to write?</h1>
+        <p>Enter a title or topic. Get suggestions or generate full content instantly.</p>
+      </div>
+
+      <div class="form-card">
+        <div class="form-group">
+          <label class="form-label">Title or Topic *</label>
+          <input id="inputTitle" class="form-input large" type="text"
+            placeholder="e.g. How AI is Transforming Healthcare in 2025" />
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Content Type</label>
+            <select id="inputType" class="form-select">
+              <option value="blog post">Blog Post</option>
+              <option value="landing page">Landing Page</option>
+              <option value="product description">Product Description</option>
+              <option value="about page">About Page</option>
+              <option value="FAQ page">FAQ Page</option>
+              <option value="social media post">Social Media Post</option>
+              <option value="newsletter">Newsletter</option>
+              <option value="case study">Case Study</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Target Audience</label>
+            <input id="inputAudience" class="form-input" type="text"
+              placeholder="e.g. startup founders" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Tone</label>
+            <select id="inputTone" class="form-select">
+              <option value="professional">Professional</option>
+              <option value="casual">Casual</option>
+              <option value="persuasive">Persuasive</option>
+              <option value="educational">Educational</option>
+              <option value="inspiring">Inspiring</option>
+              <option value="conversational">Conversational</option>
+              <option value="authoritative">Authoritative</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Keywords (comma-separated)</label>
+          <input id="inputKeywords" class="form-input" type="text"
+            placeholder="e.g. AI, machine learning, automation, productivity" />
+        </div>
+
+        <div class="word-count-group">
+          <div class="word-count-header">
+            <label class="form-label" style="margin:0">Word Count</label>
+            <span class="word-count-value" id="wordCountLabel">1,000 words</span>
+          </div>
+          <input type="range" id="inputWordCount" min="300" max="3000" step="100" value="1000"
+            oninput="document.getElementById('wordCountLabel').textContent = Number(this.value).toLocaleString() + ' words'" />
+        </div>
+
+        <div class="form-actions">
+          <button class="btn btn-secondary" onclick="getSuggestions()">
+            ✦ Get Suggestions
+          </button>
+          <button class="btn btn-primary" onclick="writeContent()">
+            ▶ Write Content
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Loading View -->
+    <div class="loading-view hidden" id="loadingView">
+      <div class="loading-title" id="loadingTitle">Generating content…</div>
+      <div class="loading-steps" id="loadingSteps"></div>
+    </div>
+
+    <!-- Suggestions View -->
+    <div class="suggestions-view hidden" id="suggestionsView">
+      <div class="view-header">
+        <div>
+          <div class="view-title">Content Suggestions</div>
+          <div class="view-subtitle" id="suggestionSubtitle"></div>
+        </div>
+        <button class="btn-back" onclick="showForm()">← Back</button>
+      </div>
+      <div id="suggestionCards"></div>
+    </div>
+
+    <!-- Content View -->
+    <div class="content-view hidden" id="contentView">
+      <div class="content-header">
+        <div class="content-title-area">
+          <h2 id="contentTitle"></h2>
+          <div class="content-meta-row" id="contentMetaRow"></div>
+        </div>
+        <div class="content-actions">
+          <button class="icon-btn" onclick="showForm()">← New</button>
+          <button class="icon-btn" id="copyBtn" onclick="copyContent()">⎘ Copy</button>
+          <button class="icon-btn" onclick="exportContent()">↓ Export</button>
+        </div>
+      </div>
+      <div class="meta-desc-box hidden" id="metaDescBox">
+        <div class="meta-desc-label">SEO Meta Description</div>
+        <div class="meta-desc-text" id="metaDescText"></div>
+      </div>
+      <div class="content-body" id="contentBody"></div>
+      <div class="seo-box hidden" id="seoBox">
+        <div class="seo-header">⚡ SEO Recommendations</div>
+        <div id="seoTips"></div>
+      </div>
+    </div>
+
+    <!-- Error View -->
+    <div class="error-view hidden" id="errorView">
+      <div class="error-icon">⚠</div>
+      <div class="error-title">Something went wrong</div>
+      <div class="error-msg" id="errorMsg"></div>
+      <button class="btn btn-secondary" style="max-width:200px" onclick="showForm()">← Try again</button>
+    </div>
+
+  </main>
+</div>
+
+<script>
+  const WEBHOOK_URL = '/webhook/content-writer';
+
+  let currentContent = null;
+  let history = JSON.parse(localStorage.getItem('cw_history') || '[]');
+
+  // ─── View Management ───────────────────────────────────────
+  function showView(id) {
+    ['formView','loadingView','suggestionsView','contentView','errorView']
+      .forEach(v => document.getElementById(v).classList.toggle('hidden', v !== id));
+  }
+
+  function showForm() { showView('formView'); setStatus('ready'); }
+  function showError(msg) {
+    document.getElementById('errorMsg').textContent = msg;
+    showView('errorView');
+    setStatus('error');
+  }
+
+  function setStatus(state) {
+    const dot = document.getElementById('statusDot');
+    const txt = document.getElementById('statusText');
+    dot.className = 'status-dot' + (state === 'loading' ? ' loading' : state === 'error' ? ' error' : '');
+    txt.textContent = state === 'loading' ? 'Working…' : state === 'error' ? 'Error' : 'Ready';
+  }
+
+  // ─── Loading Steps ─────────────────────────────────────────
+  function showLoading(title, steps) {
+    document.getElementById('loadingTitle').textContent = title;
+    const container = document.getElementById('loadingSteps');
+    container.innerHTML = steps.map((s, i) => `
+      <div class="loading-step" id="step_${i}">
+        <div class="step-icon pending" id="stepIcon_${i}">○</div>
+        <span class="step-label" id="stepLabel_${i}">${s}</span>
+      </div>
+    `).join('');
+    showView('loadingView');
+    setStatus('loading');
+  }
+
+  function activateStep(i) {
+    document.getElementById('stepIcon_' + i).className = 'step-icon active';
+    document.getElementById('stepIcon_' + i).textContent = '↻';
+    document.getElementById('stepLabel_' + i).className = 'step-label active';
+  }
+
+  function completeStep(i) {
+    document.getElementById('stepIcon_' + i).className = 'step-icon done';
+    document.getElementById('stepIcon_' + i).textContent = '✓';
+    document.getElementById('stepLabel_' + i).className = 'step-label done';
+  }
+
+  // ─── Get Suggestions ───────────────────────────────────────
+  async function getSuggestions() {
+    const topic = document.getElementById('inputTitle').value.trim();
+    if (!topic) { document.getElementById('inputTitle').focus(); return; }
+
+    showLoading('Getting content ideas…', ['Analyzing topic', 'Generating suggestions']);
+    activateStep(0);
+
+    const payload = {
+      mode: 'suggestions',
+      topic,
+      website_type: document.getElementById('inputType').value,
+      target_audience: document.getElementById('inputAudience').value
+    };
+
+    try {
+      setTimeout(() => { completeStep(0); activateStep(1); }, 800);
+      const res = await fetch(WEBHOOK_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error(`Server error ${res.status}`);
+      const data = await res.json();
+      completeStep(1);
+      if (!data.success) throw new Error(data.error || 'Unknown error');
+      renderSuggestions(data, topic);
+    } catch (err) {
+      showError('Could not fetch suggestions. Make sure n8n is running and the workflow is active. Error: ' + err.message);
+    }
+  }
+
+  function renderSuggestions(data, topic) {
+    document.getElementById('suggestionSubtitle').textContent = `5 ideas for "${topic}"`;
+    const container = document.getElementById('suggestionCards');
+    container.innerHTML = (data.suggestions || []).map((s, i) => `
+      <div class="suggestion-card" onclick="useSuggestion('${escHtml(s.title)}')">
+        <div class="suggestion-card-header">
+          <div class="suggestion-title">${escHtml(s.title)}</div>
+          <button class="use-btn" onclick="event.stopPropagation(); useSuggestion('${escHtml(s.title)}')">Use this →</button>
+        </div>
+        <div class="suggestion-desc">${escHtml(s.description || '')}</div>
+        ${s.content_angle ? `<div class="angle-tag" style="margin-bottom:10px">✦ ${escHtml(s.content_angle)}</div>` : ''}
+        <div class="suggestion-meta">
+          ${(s.keywords || []).slice(0, 4).map(k => `<span class="keyword-tag">${escHtml(k)}</span>`).join('')}
+          ${s.estimated_words ? `<span class="words-badge">~${s.estimated_words.toLocaleString()} words</span>` : ''}
+        </div>
+      </div>
+    `).join('');
+    showView('suggestionsView');
+    setStatus('ready');
+  }
+
+  function useSuggestion(title) {
+    document.getElementById('inputTitle').value = title;
+    showForm();
+    document.getElementById('inputTitle').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  // ─── Write Content ─────────────────────────────────────────
+  async function writeContent() {
+    const title = document.getElementById('inputTitle').value.trim();
+    if (!title) { document.getElementById('inputTitle').focus(); return; }
+
+    showLoading('Writing your content…', ['Researching topic', 'Building outline', 'Writing content', 'Finalizing']);
+    activateStep(0);
+
+    const payload = {
+      mode: 'write',
+      title,
+      website_type: document.getElementById('inputType').value,
+      target_audience: document.getElementById('inputAudience').value,
+      tone: document.getElementById('inputTone').value,
+      keywords: document.getElementById('inputKeywords').value,
+      word_count: parseInt(document.getElementById('inputWordCount').value)
+    };
+
+    try {
+      let step = 0;
+      const stepTimer = setInterval(() => {
+        if (step < 2) {
+          completeStep(step);
+          step++;
+          activateStep(step);
+        }
+      }, 4000);
+
+      const res = await fetch(WEBHOOK_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      clearInterval(stepTimer);
+      for (let i = step; i <= 2; i++) completeStep(i);
+      activateStep(3);
+
+      if (!res.ok) throw new Error(`Server error ${res.status}`);
+      const data = await res.json();
+      completeStep(3);
+
+      if (!data.success) throw new Error(data.error || 'Unknown error');
+
+      saveHistory({ ...data, request: payload, timestamp: Date.now() });
+      renderContent(data, payload);
+    } catch (err) {
+      showError('Could not generate content. Make sure n8n is running and the workflow is active. Error: ' + err.message);
+    }
+  }
+
+  function renderContent(data, request) {
+    currentContent = data;
+
+    document.getElementById('contentTitle').textContent = data.title || request.title;
+
+    const metaRow = document.getElementById('contentMetaRow');
+    metaRow.innerHTML = [
+      data.word_count ? `<span class="meta-chip words">${data.word_count.toLocaleString()} words</span>` : '',
+      request?.website_type ? `<span class="meta-chip type">${escHtml(request.website_type)}</span>` : '',
+      request?.tone ? `<span class="meta-chip tone">${escHtml(request.tone)}</span>` : ''
+    ].join('');
+
+    if (data.meta_description) {
+      document.getElementById('metaDescText').textContent = data.meta_description;
+      document.getElementById('metaDescBox').classList.remove('hidden');
+    } else {
+      document.getElementById('metaDescBox').classList.add('hidden');
+    }
+
+    document.getElementById('contentBody').innerHTML = marked.parse(data.content || '');
+
+    if (data.seo_tips && data.seo_tips.length) {
+      document.getElementById('seoTips').innerHTML = data.seo_tips.map(t =>
+        `<div class="seo-tip"><span class="seo-tip-icon">✓</span>${escHtml(t)}</div>`
+      ).join('');
+      document.getElementById('seoBox').classList.remove('hidden');
+    } else {
+      document.getElementById('seoBox').classList.add('hidden');
+    }
+
+    showView('contentView');
+    setStatus('ready');
+    document.getElementById('mainArea').scrollTo({ top: 0 });
+  }
+
+  // ─── Copy / Export ─────────────────────────────────────────
+  async function copyContent() {
+    if (!currentContent) return;
+    const text = `# ${currentContent.title}\n\n${currentContent.content}`;
+    await navigator.clipboard.writeText(text);
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = '✓ Copied';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = '⎘ Copy'; btn.classList.remove('copied'); }, 2000);
+  }
+
+  function exportContent() {
+    if (!currentContent) return;
+    const text = `# ${currentContent.title}\n\n${currentContent.content}`;
+    const blob = new Blob([text], { type: 'text/markdown' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (currentContent.title || 'content').replace(/[^a-z0-9]/gi, '-').toLowerCase() + '.md';
+    a.click();
+  }
+
+  // ─── History ───────────────────────────────────────────────
+  function saveHistory(item) {
+    history.unshift({ id: Date.now(), title: item.title, type: item.request?.website_type, timestamp: item.timestamp, data: item });
+    if (history.length > 20) history = history.slice(0, 20);
+    localStorage.setItem('cw_history', JSON.stringify(history));
+    renderHistorySidebar();
+  }
+
+  function renderHistorySidebar() {
+    const list = document.getElementById('historyList');
+    const empty = document.getElementById('historyEmpty');
+    if (!history.length) { empty.classList.remove('hidden'); return; }
+    empty.classList.add('hidden');
+    list.innerHTML = history.map(item => `
+      <div class="history-item" onclick="loadHistory('${item.id}')">
+        <div class="history-item-title">${escHtml(item.title || 'Untitled')}</div>
+        <div class="history-item-meta">
+          <span class="history-type-badge">${escHtml(item.type || 'content')}</span>
+          <span>${timeAgo(item.timestamp)}</span>
+        </div>
+      </div>
+    `).join('') + '<div class="history-empty hidden" id="historyEmpty"></div>';
+  }
+
+  function loadHistory(id) {
+    const item = history.find(h => h.id === Number(id));
+    if (!item) return;
+    currentContent = item.data;
+    renderContent(item.data, item.data.request);
+  }
+
+  // ─── Utilities ─────────────────────────────────────────────
+  function escHtml(str) {
+    return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+
+  function timeAgo(ts) {
+    const diff = Date.now() - ts;
+    if (diff < 60000) return 'just now';
+    if (diff < 3600000) return Math.floor(diff/60000) + 'm ago';
+    if (diff < 86400000) return Math.floor(diff/3600000) + 'h ago';
+    return Math.floor(diff/86400000) + 'd ago';
+  }
+
+  // ─── Init ───────────────────────────────────────────────────
+  marked.setOptions({ breaks: true, gfm: true });
+  renderHistorySidebar();
+  document.getElementById('inputTitle').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) writeContent();
+  });
+</script>
+</body>
+</html>
